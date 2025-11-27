@@ -1,0 +1,129 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role{
+  USER
+  ADMIN
+  ATTENDANT
+}
+
+enum AppointmentStatus{
+  PENDING
+  CONFIRMED
+  COMPLETED
+  CANCELED
+}
+
+enum DocumentStatus{
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model User{
+  id          String          @id @default(uuid())
+  name        String
+  email       String          @unique
+  password    String
+  cpf         String          @unique
+  role        Role            @default(USER)
+  createdAt   DateTime        @default(now()) @map("created_at")
+
+  appointments  Appointment[]
+
+  @@map("users")
+}
+
+model Unit{
+  id          String          @id @default(uuid())
+  name        String          
+  address     String
+  openingTime String          @map("opening_time")
+  closingTime String          @map("closing_time")
+
+  services    UnitService[]
+  timeSlots   TimeSlot[]
+  appointments  Appointment[]
+
+  @@map("units")
+}
+
+model Service{
+  id          String          @id @default(uuid())
+  name        String
+  description String?         
+  durationMin Int             @map("duration_min")
+
+  units       UnitService[]
+  appointments  Appointment[]
+
+  @@map("services")
+}
+
+model UnitService{
+  unitId              String            @map("unit_id")
+  serviceId           String            @map("service_id")
+
+  unit                Unit              @relation(fields: [unitId], references: [id])
+  service             Service           @relation(fields: [serviceId], references: [id])
+
+  @@id([unitId, serviceId])
+  @@map("unit_services")
+}
+
+model TimeSlot{
+  id                  String            @id @default(uuid())
+  unitId              String            @map("unit_id")
+  date                DateTime          @db.Date
+  time                String            
+  isAvailable         Boolean           @default(true) @map("is_available")
+
+  unit                Unit              @relation(fields: [unitId], references: [id])
+  appointment         Appointment?
+
+  @@index([unitId, date])
+  @@map("time_slots")
+}
+
+model Appointment{
+  id                  String            @id @default(uuid())
+  userId              String            @map("user_id")
+  serviceId           String            @map("service_id")
+  unitId              String            @map("unit_id")
+  timeSlotId          String            @unique @map("time_slot_id")
+  status              AppointmentStatus @default(PENDING)
+  protocol            String            @default(ulid())
+  createdAt           DateTime          @default(now()) @map("created_at")
+
+  user                User              @relation(fields: [userId], references: [id])
+  service             Service           @relation(fields: [serviceId], references: [id])
+  unit                Unit              @relation(fields: [unitId], references: [id])
+  timeSlot            TimeSlot          @relation(fields: [timeSlotId], references: [id])
+  documents           Document[]
+
+  @@map("appointments")
+}
+
+model Document{
+  id                  String            @id @default(uuid())
+  appointmentId       String            @map("appointment_id")
+  fileUrl             String            @map("file_url")
+  type                String
+  status              DocumentStatus    @default(PENDING)
+  feedback            String?
+
+  appointment Appointment @relation(fields: [appointmentId], references: [id])
+
+  @@map("documents")
+}
